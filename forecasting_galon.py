@@ -90,13 +90,11 @@ def load_excel(path):
         if "Qty" not in df.columns:
             info.append((name, 0, f"kolom kurang: {missing} - dilewati"))
             continue
-        # baris transaksi = Qty berupa angka, nama produk terisi, dan bukan baris TOTAL/rekap
+        # baris transaksi = Qty dan Price berupa angka. Baris TOTAL/rekap tidak punya Price,
+        # sedangkan nama produk dan tanggal pada baris transaksi boleh kosong (diisi pada tahap persiapan).
         df["Qty"] = pd.to_numeric(df["Qty"], errors="coerce")
-        is_total = df.astype(str).apply(
-            lambda col: col.str.contains(r"\b(?:sub\s*)?total\b|grand|jumlah", case=False, regex=True)).any(axis=1)
-        has_product = df["Product Name"].notna() & (df["Product Name"].astype(str).str.strip() != "") \
-            if "Product Name" in df.columns else True
-        df = df[df["Qty"].notna() & ~is_total & has_product].copy()
+        df["Price"] = pd.to_numeric(df.get("Price"), errors="coerce")
+        df = df[df["Qty"].notna() & df["Price"].notna()].copy()
         df["Sheet"] = name
         frames.append(df)
         info.append((name, len(df), "kolom lengkap" if not missing else f"kolom kurang: {missing}"))
@@ -152,7 +150,10 @@ def prepare(data):
     log["tanggal_kosong_sisa"] = int(data["Tanggal"].isna().sum())
     data = data[data["Tanggal"].notna()]
 
-    produk_awal = sorted(data["Product Name"].astype(str).str.strip().unique().tolist())
+    log["produk_kosong"] = int(data["Product Name"].isna().sum())
+    produk_awal = sorted(data["Product Name"].dropna().astype(str).str.strip().unique().tolist())
+    # nama produk kosong dianggap Air RO (satu-satunya produk mitra pada data ini)
+    data["Product Name"] = data["Product Name"].fillna("AIR RO")
     data["Produk"] = data["Product Name"].astype(str).str.strip().str.upper().replace(
         {r"^AIR\s*R[I]?O$": "Air RO", r"^AIR\s*RIO$": "Air RO"}, regex=True)
     log["produk_awal"] = produk_awal
@@ -365,7 +366,7 @@ def main():
     p("=" * 78)
     for name, cnt, ket in sheet_info:
         p(f"  Lembar {name:<20} : {cnt:>4} baris  ({ket})")
-    p(f"  Jumlah lembar            : {len(sheet_info)}")
+    p(f"  Jumlah lembar di berkas  : {len(sheet_info)} (lembar berisi transaksi: {sum(1 for _, c, _ in sheet_info if c > 0)})")
     p(f"  Total baris transaksi    : {len(raw)}")
     p(f"  Total volume (galon)     : {raw['Qty'].sum():,.0f}".replace(",", "."))
     p(f"  Total nominal            : Rp{raw['Amount'].sum():,.0f}".replace(",", "."))
@@ -379,6 +380,7 @@ def main():
     if log["tanggal_gagal_dibaca"]:
         p(f"  PERINGATAN - tanggal tidak terbaca (baris dikeluarkan, mohon diperbaiki di Excel): "
           f"{log['tanggal_gagal_dibaca']}")
+    p(f"  Nama produk kosong (diisi Air RO)          : {log['produk_kosong']} baris")
     p(f"  Nama produk sebelum diseragamkan           : {log['produk_awal']}")
     p(f"  Nama produk sesudah diseragamkan           : {log['produk_akhir']}")
     p(f"  Jumlah data volume harian                  : {len(daily)} "
