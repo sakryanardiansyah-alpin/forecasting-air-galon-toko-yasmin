@@ -59,6 +59,18 @@ H1 diterima jika MAE dan MAPE SES lebih kecil **dan** p-value Wilcoxon < 0,05. J
    python forecasting_galon.py --excel "data/Invoice Air 2026.xlsx"
    ```
 
+## Versi Web (Streamlit)
+
+Aplikasi juga tersedia dalam bentuk web (`app.py`): unggah berkas Excel, lalu lihat ringkasan data,
+coba metode SMA/SES dengan parameter berbeda, bandingkan MAE/MAPE dan uji Wilcoxon, serta unduh hasilnya.
+Berkas Excel hanya diproses selama aplikasi dibuka dan tidak disimpan.
+
+Menjalankan di laptop:
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
 ## Hasil (folder `output/`)
 
 | Berkas | Isi |
@@ -82,7 +94,8 @@ Tanggal yang tidak dapat dibaca tidak diisi otomatis, tetapi ditampilkan sebagai
 
 ```
 .
-├── forecasting_galon.py   # program utama
+├── forecasting_galon.py   # program utama (Command Prompt)
+├── app.py                 # versi web (Streamlit)
 ├── requirements.txt
 ├── data/                  # berkas Excel Invoice Air 2026
 └── output/                # hasil (dibuat otomatis)
